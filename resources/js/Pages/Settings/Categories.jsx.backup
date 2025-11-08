@@ -1,0 +1,259 @@
+import { Head, useForm, router } from '@inertiajs/react';
+import { useState } from 'react';
+import Layout from '@/Components/Layout';
+import Breadcrumbs from '@/Components/Breadcrumbs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
+import { Button } from '@/Components/ui/button';
+import { Input } from '@/Components/ui/input';
+import { Label } from '@/Components/ui/label';
+import { Textarea } from '@/Components/ui/textarea';
+import { Badge } from '@/Components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/Components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/Components/ui/alert-dialog';
+import { Tags, Plus, Edit2, Trash2, Package } from 'lucide-react';
+
+export default function Categories({ categories }) {
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [editingCategory, setEditingCategory] = useState(null);
+
+    const { data: createData, setData: setCreateData, post: createPost, processing: createProcessing, errors: createErrors, reset: createReset } = useForm({
+        name: '',
+        description: '',
+    });
+
+    const { data: editData, setData: setEditData, put, processing: editProcessing, errors: editErrors, reset: editReset } = useForm({
+        name: '',
+        description: '',
+    });
+
+    const breadcrumbItems = [
+        { label: 'Pengaturan', href: '/settings' },
+        { label: 'Kategori Transaksi' }
+    ];
+
+    const handleCreate = (e) => {
+        e.preventDefault();
+        createPost('/settings/categories', {
+            onSuccess: () => {
+                setIsCreateOpen(false);
+                createReset();
+            }
+        });
+    };
+
+    const handleEdit = (category) => {
+        setEditingCategory(category);
+        setEditData({
+            name: category.name,
+            description: category.description || '',
+        });
+    };
+
+    const handleUpdate = (e) => {
+        e.preventDefault();
+        put(`/settings/categories/${editingCategory.id}`, {
+            onSuccess: () => {
+                setEditingCategory(null);
+                editReset();
+            }
+        });
+    };
+
+    const handleDelete = (categoryId) => {
+        router.delete(`/settings/categories/${categoryId}`);
+    };
+
+    return (
+        <Layout>
+            <Head title="Kategori Transaksi" />
+
+            <div className="space-y-6">
+                <Breadcrumbs items={breadcrumbItems} />
+
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                        <div className="p-2 bg-blue-100 rounded-lg">
+                            <Tags className="h-6 w-6 text-blue-600" />
+                        </div>
+                        <div>
+                            <h1 className="text-3xl font-bold mb-2">Kategori Transaksi</h1>
+                            <p className="text-gray-600">Kelola kategori produk dan transaksi</p>
+                        </div>
+                    </div>
+
+                    <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                        <DialogTrigger asChild>
+                            <Button>
+                                <Plus className="h-4 w-4 mr-2" />
+                                Tambah Kategori
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Tambah Kategori Baru</DialogTitle>
+                                <DialogDescription>
+                                    Buat kategori baru untuk mengorganisasi transaksi Anda.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <form onSubmit={handleCreate}>
+                                <div className="grid gap-4 py-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="name">Nama Kategori</Label>
+                                        <Input
+                                            id="name"
+                                            value={createData.name}
+                                            onChange={(e) => setCreateData('name', e.target.value)}
+                                            placeholder="Masukkan nama kategori"
+                                        />
+                                        {createErrors.name && <p className="text-sm text-red-600">{createErrors.name}</p>}
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="description">Deskripsi</Label>
+                                        <Textarea
+                                            id="description"
+                                            value={createData.description}
+                                            onChange={(e) => setCreateData('description', e.target.value)}
+                                            placeholder="Deskripsi kategori (opsional)"
+                                            rows={3}
+                                        />
+                                        {createErrors.description && <p className="text-sm text-red-600">{createErrors.description}</p>}
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                    <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
+                                        Batal
+                                    </Button>
+                                    <Button type="submit" disabled={createProcessing}>
+                                        {createProcessing ? 'Menyimpan...' : 'Simpan'}
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {categories.map((category) => (
+                        <Card key={category.id} className="relative">
+                            <CardHeader className="pb-3">
+                                <div className="flex items-start justify-between">
+                                    <div className="flex items-center space-x-2">
+                                        <Package className="h-5 w-5 text-gray-500" />
+                                        <CardTitle className="text-lg">{category.name}</CardTitle>
+                                    </div>
+                                    <Badge variant="secondary">
+                                        {category.transactions_count} transaksi
+                                    </Badge>
+                                </div>
+                                {category.description && (
+                                    <CardDescription>{category.description}</CardDescription>
+                                )}
+                            </CardHeader>
+                            <CardContent className="pt-0">
+                                <div className="flex justify-end space-x-2">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => handleEdit(category)}
+                                    >
+                                        <Edit2 className="h-4 w-4" />
+                                    </Button>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={category.transactions_count > 0}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Hapus Kategori</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    Apakah Anda yakin ingin menghapus kategori "{category.name}"?
+                                                    Tindakan ini tidak dapat dibatalkan.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Batal</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                    onClick={() => handleDelete(category.id)}
+                                                    className="bg-red-600 hover:bg-red-700"
+                                                >
+                                                    Hapus
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+
+                {categories.length === 0 && (
+                    <Card>
+                        <CardContent className="flex flex-col items-center justify-center py-16">
+                            <Package className="h-12 w-12 text-gray-400 mb-4" />
+                            <h3 className="text-lg font-semibold text-gray-500 mb-2">Belum ada kategori</h3>
+                            <p className="text-gray-400 text-center mb-4">
+                                Mulai dengan menambahkan kategori pertama untuk mengorganisasi transaksi Anda.
+                            </p>
+                            <Button onClick={() => setIsCreateOpen(true)}>
+                                <Plus className="h-4 w-4 mr-2" />
+                                Tambah Kategori Pertama
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {/* Edit Dialog */}
+                <Dialog open={!!editingCategory} onOpenChange={() => setEditingCategory(null)}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Edit Kategori</DialogTitle>
+                            <DialogDescription>
+                                Perbarui informasi kategori.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleUpdate}>
+                            <div className="grid gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit-name">Nama Kategori</Label>
+                                    <Input
+                                        id="edit-name"
+                                        value={editData.name}
+                                        onChange={(e) => setEditData('name', e.target.value)}
+                                        placeholder="Masukkan nama kategori"
+                                    />
+                                    {editErrors.name && <p className="text-sm text-red-600">{editErrors.name}</p>}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit-description">Deskripsi</Label>
+                                    <Textarea
+                                        id="edit-description"
+                                        value={editData.description}
+                                        onChange={(e) => setEditData('description', e.target.value)}
+                                        placeholder="Deskripsi kategori (opsional)"
+                                        rows={3}
+                                    />
+                                    {editErrors.description && <p className="text-sm text-red-600">{editErrors.description}</p>}
+                                </div>
+                            </div>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setEditingCategory(null)}>
+                                    Batal
+                                </Button>
+                                <Button type="submit" disabled={editProcessing}>
+                                    {editProcessing ? 'Memperbarui...' : 'Perbarui'}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            </div>
+        </Layout>
+    );
+}

@@ -1,0 +1,45 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Docker
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+# Documentation
+*.md
+README.md
+LICENSE
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Environment
+.env.backup
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+
+# Testing
+tests/
+.phpunit.result.cache
+phpunit.xml
+
+# Build artifacts
+/public/hot
+/public/storage
+/storage/*.key
+
+# Logs
+storage/logs/
+*.log
