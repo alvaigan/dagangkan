@@ -13,6 +13,7 @@ class ProfitSharingConfig extends Model
         'company_percentage',
         'company_cash_percentage',
         'management_fee_percentage',
+        'investor_percentage',
         'is_active',
     ];
 
@@ -21,6 +22,7 @@ class ProfitSharingConfig extends Model
         'company_percentage' => 'decimal:2',
         'company_cash_percentage' => 'decimal:2',
         'management_fee_percentage' => 'decimal:2',
+        'investor_percentage' => 'decimal:2',
         'is_active' => 'boolean',
     ];
 
@@ -53,6 +55,6 @@ class ProfitSharingConfig extends Model
      */
     public function validateCompanySplit(): bool
     {
-        return ($this->company_cash_percentage + $this->management_fee_percentage) == 100;
+        return ($this->company_cash_percentage + $this->management_fee_percentage + $this->investor_percentage) == 100;
     }
 }

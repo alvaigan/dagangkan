@@ -10,6 +10,8 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\FeeRecipientController;
 use App\Http\Controllers\ProfitSharingConfigController;
 use App\Http\Controllers\CutoffController;
+use App\Http\Controllers\InvestorController;
+use App\Http\Controllers\InvestorReturnController;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
@@ -51,6 +53,22 @@ Route::post('/cutoff/preview', [CutoffController::class, 'preview'])->name('cuto
 Route::post('/cutoff', [CutoffController::class, 'store'])->name('cutoff.store');
 Route::get('/cutoff/{cutoffPeriod}', [CutoffController::class, 'show'])->name('cutoff.show');
 Route::delete('/cutoff/{cutoffPeriod}', [CutoffController::class, 'destroy'])->name('cutoff.destroy');
+
+// Investor Management routes
+Route::get('/investors', [InvestorController::class, 'index'])->name('investors.index');
+Route::get('/investors/create', [InvestorController::class, 'create'])->name('investors.create');
+Route::post('/investors', [InvestorController::class, 'store'])->name('investors.store');
+Route::get('/investors/export', [InvestorController::class, 'export'])->name('investors.export');
+Route::get('/investors/{investor}', [InvestorController::class, 'show'])->name('investors.show');
+Route::get('/investors/{investor}/edit', [InvestorController::class, 'edit'])->name('investors.edit');
+Route::put('/investors/{investor}', [InvestorController::class, 'update'])->name('investors.update');
+Route::delete('/investors/{investor}', [InvestorController::class, 'destroy'])->name('investors.destroy');
+Route::patch('/investors/{investor}/toggle-status', [InvestorController::class, 'toggleStatus'])->name('investors.toggle-status');
+Route::get('/investors/{investor}/returns', [InvestorController::class, 'returns'])->name('investors.returns');
+
+// Investor Returns routes
+Route::patch('/investor-returns/{return}/mark-paid', [InvestorReturnController::class, 'markPaid'])->name('investor-returns.mark-paid');
+Route::patch('/investor-returns/{return}/update-notes', [InvestorReturnController::class, 'updateNotes'])->name('investor-returns.update-notes');
 
 // Test endpoint for debugging cutoff
 Route::get('/test-cutoff-data', function() {

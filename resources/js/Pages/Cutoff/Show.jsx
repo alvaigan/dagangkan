@@ -37,10 +37,16 @@ export default function CutoffShow({ cutoffPeriod, profitSharingConfig }) {
     };
 
     // Calculate split amounts from cutoff period
-    const companyCashPercentage = cutoffPeriod.company_cash_percentage || 80;
+    const companyCashPercentage = cutoffPeriod.company_cash_percentage || 60;
     const managementFeePercentage = cutoffPeriod.management_fee_percentage || 20;
+    const investorPercentage = cutoffPeriod.investor_percentage || 20;
     const companyCashAmount = (summary.total_company_amount * companyCashPercentage) / 100;
     const managementFeeAmount = (summary.total_company_amount * managementFeePercentage) / 100;
+    const investorTotalAmount = (summary.total_company_amount * investorPercentage) / 100;
+
+    // Get investor returns data
+    const investorReturns = cutoffPeriod.investor_returns || [];
+    const hasInvestors = investorReturns.length > 0;
 
     return (
         <Layout>
@@ -215,7 +221,7 @@ export default function CutoffShow({ cutoffPeriod, profitSharingConfig }) {
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* Kas Perusahaan */}
                         <div className="bg-white rounded-lg p-5 border-2 border-green-200">
                             <div className="flex items-center gap-2 mb-3">
@@ -259,17 +265,75 @@ export default function CutoffShow({ cutoffPeriod, profitSharingConfig }) {
                                 </div>
                             </div>
                         </div>
+
+                        {/* Investor */}
+                        <div className="bg-white rounded-lg p-5 border-2 border-purple-200">
+                            <div className="flex items-center gap-2 mb-3">
+                                <TrendingUp className="w-5 h-5 text-purple-600" />
+                                <h3 className="font-semibold text-purple-900">Investor</h3>
+                            </div>
+
+                            <div className="space-y-3">
+                                <div className="bg-gray-50 rounded-lg p-3">
+                                    <p className="text-sm text-gray-600 mb-1">Persentase</p>
+                                    <p className="text-xl font-bold text-gray-900">{investorPercentage}%</p>
+                                </div>
+
+                                <div className="bg-purple-50 rounded-lg p-4">
+                                    <p className="text-sm text-purple-700 mb-1">Jumlah</p>
+                                    <p className="text-2xl font-bold text-purple-900">
+                                        {formatCurrency(investorTotalAmount)}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div className="mt-4 bg-teal-50 border border-teal-200 rounded-lg p-4 flex items-start gap-3">
                         <CheckCircle className="w-5 h-5 text-teal-600 mt-0.5 flex-shrink-0" />
                         <p className="text-sm text-teal-800">
-                            ✓ Distribusi: Kas Perusahaan {companyCashPercentage}% + Fee Manajemen {managementFeePercentage}% = 100%
+                            ✓ Distribusi: Kas Perusahaan {companyCashPercentage}% + Fee Manajemen {managementFeePercentage}% + Investor {investorPercentage}% = 100%
                         </p>
                     </div>
+
+                    {/* Investor Distribution Detail */}
+                    {hasInvestors && (
+                        <div className="mt-6 bg-purple-50 rounded-lg p-5 border border-purple-200">
+                            <h4 className="font-semibold text-purple-900 mb-4">Detail Pembagian per Investor</h4>
+                            <div className="space-y-3">
+                                {investorReturns.map((investorReturn) => (
+                                    <div key={investorReturn.id} className="bg-white rounded-lg p-4 flex items-center justify-between">
+                                        <div className="flex-1">
+                                            <p className="font-medium text-gray-900">{investorReturn.investor?.name || 'Unknown'}</p>
+                                            <div className="flex items-center gap-4 mt-1">
+                                                <p className="text-sm text-gray-600">
+                                                    Bagi hasil: {investorReturn.return_percentage}%
+                                                </p>
+                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                                    investorReturn.payment_status === 'paid'
+                                                        ? 'bg-green-100 text-green-800'
+                                                        : 'bg-yellow-100 text-yellow-800'
+                                                }`}>
+                                                    {investorReturn.payment_status === 'paid' ? 'Sudah Dibayar' : 'Belum Dibayar'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-lg font-bold text-purple-900">
+                                                {formatCurrency(investorReturn.return_amount)}
+                                            </p>
+                                            <p className="text-xs text-purple-600">
+                                                ({investorReturn.return_percentage}% dari {formatCurrency(investorTotalAmount)})
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
-                {/* Action Button */}
+                {/* Action Buttons */}
                 <div className="bg-white border border-gray-200 rounded-lg p-6">
                     <div className="flex items-center justify-start">
                         <Link href="/cutoff">

@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Home, Receipt, Settings, PieChart } from 'lucide-react';
+import { Home, Receipt, Settings, PieChart, Users } from 'lucide-react';
 
 export default function Navigation() {
     return (
@@ -32,6 +32,13 @@ export default function Navigation() {
                             >
                                 <PieChart className="h-4 w-4" />
                                 Cutoff
+                            </Link>
+                            <Link
+                                href="/investors"
+                                className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
+                            >
+                                <Users className="h-4 w-4" />
+                                Investor
                             </Link>
                             <Link
                                 href="/settings"

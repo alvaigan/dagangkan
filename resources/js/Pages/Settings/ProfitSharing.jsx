@@ -15,6 +15,7 @@ export default function ProfitSharing({ configs }) {
         company_percentage: '',
         company_cash_percentage: '',
         management_fee_percentage: '',
+        investor_percentage: '',
         is_active: false,
     });
 
@@ -31,8 +32,9 @@ export default function ProfitSharing({ configs }) {
                 description: config.description || '',
                 fee_percentage: config.fee_percentage,
                 company_percentage: config.company_percentage,
-                company_cash_percentage: config.company_cash_percentage || 80,
+                company_cash_percentage: config.company_cash_percentage || 60,
                 management_fee_percentage: config.management_fee_percentage || 20,
+                investor_percentage: config.investor_percentage || 20,
                 is_active: config.is_active,
             });
         } else {
@@ -40,8 +42,9 @@ export default function ProfitSharing({ configs }) {
             reset();
             setData({
                 ...data,
-                company_cash_percentage: 80,
+                company_cash_percentage: 60,
                 management_fee_percentage: 20,
+                investor_percentage: 20,
             });
         }
         setShowModal(true);
@@ -56,6 +59,11 @@ export default function ProfitSharing({ configs }) {
     const handleSubmit = (e) => {
         e.preventDefault();
 
+        console.log('Form submission started', {
+            editingConfig: editingConfig?.id,
+            formData: data
+        });
+
         // Validate total = 100%
         const total = parseFloat(data.fee_percentage) + parseFloat(data.company_percentage);
         if (total !== 100) {
@@ -64,19 +72,46 @@ export default function ProfitSharing({ configs }) {
         }
 
         // Validate company split = 100%
-        const splitTotal = parseFloat(data.company_cash_percentage) + parseFloat(data.management_fee_percentage);
+        const splitTotal = parseFloat(data.company_cash_percentage) + parseFloat(data.management_fee_percentage) + parseFloat(data.investor_percentage);
+        console.log('Company split validation:', {
+            cash: parseFloat(data.company_cash_percentage),
+            management: parseFloat(data.management_fee_percentage),
+            investor: parseFloat(data.investor_percentage),
+            total: splitTotal
+        });
+        
         if (splitTotal !== 100) {
-            alert('Total persentase distribusi kas perusahaan harus 100%');
+            alert('Total persentase distribusi kas perusahaan (Kas + Fee Manajemen + Investor) harus 100%');
             return;
         }
 
         if (editingConfig) {
+            console.log('Updating config:', editingConfig.id);
             put(`/settings/profit-sharing/${editingConfig.id}`, {
-                onSuccess: () => closeModal(),
+                preserveScroll: true,
+                onSuccess: () => {
+                    console.log('Update successful');
+                    closeModal();
+                },
+                onError: (errors) => {
+                    console.error('Update failed:', errors);
+                    const errorMessages = Object.values(errors).flat().join('\n');
+                    alert('Gagal mengupdate:\n' + errorMessages);
+                }
             });
         } else {
+            console.log('Creating new config');
             post('/settings/profit-sharing', {
-                onSuccess: () => closeModal(),
+                preserveScroll: true,
+                onSuccess: () => {
+                    console.log('Create successful');
+                    closeModal();
+                },
+                onError: (errors) => {
+                    console.error('Create failed:', errors);
+                    const errorMessages = Object.values(errors).flat().join('\n');
+                    alert('Gagal membuat konfigurasi:\n' + errorMessages);
+                }
             });
         }
     };
@@ -350,7 +385,7 @@ export default function ProfitSharing({ configs }) {
                             <div className="border-t pt-4">
                                 <h3 className="text-sm font-semibold text-gray-900 mb-3">Distribusi Kas Perusahaan</h3>
 
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-3 gap-4">
                                     <div>
                                         <label className="block text-sm font-medium mb-2">
                                             Kas Perusahaan (%) <span className="text-red-500">*</span>
@@ -362,14 +397,9 @@ export default function ProfitSharing({ configs }) {
                                             max="100"
                                             value={data.company_cash_percentage}
                                             onChange={(e) => {
-                                                const cashValue = parseFloat(e.target.value) || 0;
-                                                setData({
-                                                    ...data,
-                                                    company_cash_percentage: e.target.value,
-                                                    management_fee_percentage: (100 - cashValue).toFixed(2)
-                                                });
+                                                setData('company_cash_percentage', e.target.value);
                                             }}
-                                            placeholder="80"
+                                            placeholder="60"
                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                                             required
                                         />
@@ -386,15 +416,29 @@ export default function ProfitSharing({ configs }) {
                                             max="100"
                                             value={data.management_fee_percentage}
                                             onChange={(e) => {
-                                                const feeValue = parseFloat(e.target.value) || 0;
-                                                setData({
-                                                    ...data,
-                                                    management_fee_percentage: e.target.value,
-                                                    company_cash_percentage: (100 - feeValue).toFixed(2)
-                                                });
+                                                setData('management_fee_percentage', e.target.value);
                                             }}
                                             placeholder="20"
                                             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">
+                                            Investor (%) <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                            value={data.investor_percentage}
+                                            onChange={(e) => {
+                                                setData('investor_percentage', e.target.value);
+                                            }}
+                                            placeholder="20"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
                                             required
                                         />
                                     </div>
@@ -403,11 +447,11 @@ export default function ProfitSharing({ configs }) {
                                 <div className="bg-teal-50 p-3 rounded-md mt-3">
                                     <p className="text-sm text-teal-700">
                                         Total Split: <span className={`font-semibold ${
-                                            (parseFloat(data.company_cash_percentage) || 0) + (parseFloat(data.management_fee_percentage) || 0) === 100
+                                            (parseFloat(data.company_cash_percentage) || 0) + (parseFloat(data.management_fee_percentage) || 0) + (parseFloat(data.investor_percentage) || 0) === 100
                                                 ? 'text-green-600'
                                                 : 'text-red-600'
                                         }`}>
-                                            {((parseFloat(data.company_cash_percentage) || 0) + (parseFloat(data.management_fee_percentage) || 0)).toFixed(2)}%
+                                            {((parseFloat(data.company_cash_percentage) || 0) + (parseFloat(data.management_fee_percentage) || 0) + (parseFloat(data.investor_percentage) || 0)).toFixed(2)}%
                                         </span>
                                         {' '}(harus 100%)
                                     </p>
@@ -432,7 +476,7 @@ export default function ProfitSharing({ configs }) {
                                     type="submit"
                                     disabled={processing ||
                                         (parseFloat(data.fee_percentage) + parseFloat(data.company_percentage)) !== 100 ||
-                                        (parseFloat(data.company_cash_percentage) + parseFloat(data.management_fee_percentage)) !== 100
+                                        (parseFloat(data.company_cash_percentage) + parseFloat(data.management_fee_percentage) + parseFloat(data.investor_percentage)) !== 100
                                     }
                                     className="flex-1 bg-orange-600 text-white py-2 px-4 rounded-md hover:bg-orange-700 disabled:opacity-50"
                                 >

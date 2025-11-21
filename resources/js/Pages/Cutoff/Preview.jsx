@@ -5,13 +5,16 @@ import { Button } from '@/Components/ui/Button';
 import { CheckCircle, AlertTriangle, ArrowLeft, Package, DollarSign, TrendingUp, Wallet, PiggyBank } from 'lucide-react';
 import { useState } from 'react';
 
-export default function CutoffPreview({ formData, profitSharingConfig, previewData, summary }) {
+export default function CutoffPreview({ formData, profitSharingConfig, previewData, summary, activeInvestors, totalInvestorPercentage }) {
     // State untuk split percentages
     const [companyCashPercentage, setCompanyCashPercentage] = useState(
-        parseInt(profitSharingConfig.company_cash_percentage) || 80
+        parseInt(profitSharingConfig.company_cash_percentage) || 60
     );
     const [managementFeePercentage, setManagementFeePercentage] = useState(
         parseInt(profitSharingConfig.management_fee_percentage) || 20
+    );
+    const [investorPercentage, setInvestorPercentage] = useState(
+        parseInt(profitSharingConfig.investor_percentage) || 20
     );
 
     // Initialize form data with split percentages
@@ -19,14 +22,16 @@ export default function CutoffPreview({ formData, profitSharingConfig, previewDa
         ...formData,
         company_cash_percentage: companyCashPercentage,
         management_fee_percentage: managementFeePercentage,
+        investor_percentage: investorPercentage,
     });
 
     // Hitung split amounts
     const companyCashAmount = (summary.total_company_amount * companyCashPercentage) / 100;
     const managementFeeAmount = (summary.total_company_amount * managementFeePercentage) / 100;
+    const investorTotalAmount = (summary.total_company_amount * investorPercentage) / 100;
 
     // Validate percentages
-    const isSplitValid = (companyCashPercentage + managementFeePercentage) === 100;
+    const isSplitValid = (companyCashPercentage + managementFeePercentage + investorPercentage) === 100;
 
     const breadcrumbItems = [
         { label: 'Cutoff', href: '/cutoff' },
@@ -65,6 +70,7 @@ export default function CutoffPreview({ formData, profitSharingConfig, previewDa
             ...formData,
             company_cash_percentage: companyCashPercentage,
             management_fee_percentage: managementFeePercentage,
+            investor_percentage: investorPercentage,
         }, {
             preserveState: false,
             preserveScroll: false,
@@ -281,7 +287,7 @@ export default function CutoffPreview({ formData, profitSharingConfig, previewDa
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* Kas Perusahaan Input */}
                         <div className="bg-white rounded-lg p-5 border-2 border-green-200">
                             <div className="flex items-center gap-2 mb-3">
@@ -353,6 +359,42 @@ export default function CutoffPreview({ formData, profitSharingConfig, previewDa
                                 </div>
                             </div>
                         </div>
+
+                        {/* Investor Input */}
+                        <div className="bg-white rounded-lg p-5 border-2 border-purple-200">
+                            <div className="flex items-center gap-2 mb-3">
+                                <TrendingUp className="w-5 h-5 text-purple-600" />
+                                <h3 className="font-semibold text-purple-900">Investor</h3>
+                            </div>
+
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Persentase (%)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.01"
+                                        value={investorPercentage}
+                                        onChange={(e) => {
+                                            const value = parseFloat(e.target.value) || 0;
+                                            setInvestorPercentage(value);
+                                            setData('investor_percentage', value);
+                                        }}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                                    />
+                                </div>
+
+                                <div className="bg-purple-50 rounded-lg p-4">
+                                    <p className="text-sm text-purple-700 mb-1">Jumlah</p>
+                                    <p className="text-2xl font-bold text-purple-900">
+                                        {formatCurrency(investorTotalAmount)}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Validation Alert */}
@@ -362,7 +404,7 @@ export default function CutoffPreview({ formData, profitSharingConfig, previewDa
                             <div>
                                 <p className="text-sm font-medium text-red-900">Total persentase harus 100%</p>
                                 <p className="text-sm text-red-700 mt-1">
-                                    Saat ini: {companyCashPercentage + managementFeePercentage}%
+                                    Saat ini: {companyCashPercentage + managementFeePercentage + investorPercentage}%
                                 </p>
                             </div>
                         </div>
@@ -372,8 +414,71 @@ export default function CutoffPreview({ formData, profitSharingConfig, previewDa
                         <div className="mt-4 bg-teal-50 border border-teal-200 rounded-lg p-4 flex items-start gap-3">
                             <CheckCircle className="w-5 h-5 text-teal-600 mt-0.5 flex-shrink-0" />
                             <p className="text-sm text-teal-800">
-                                ✓ Distribusi valid: Kas Perusahaan {companyCashPercentage}% + Fee Manajemen {managementFeePercentage}% = 100%
+                                ✓ Distribusi valid: Kas {companyCashPercentage}% + Fee Manajemen {managementFeePercentage}% + Investor {investorPercentage}% = 100%
                             </p>
+                        </div>
+                    )}
+
+                    {/* Investor Distribution Detail */}
+                    {investorPercentage > 0 && activeInvestors && activeInvestors.length > 0 && (
+                        <div className="mt-6 bg-purple-50 rounded-lg p-5 border border-purple-200">
+                            <h4 className="font-semibold text-purple-900 mb-4">Detail Pembagian per Investor</h4>
+
+                            {totalInvestorPercentage !== 100 && (
+                                <div className="mb-4 bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-start gap-2">
+                                    <AlertTriangle className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                                    <p className="text-sm text-yellow-800">
+                                        <strong>Peringatan:</strong> Total persentase bagi hasil investor saat ini {totalInvestorPercentage.toFixed(2)}%.
+                                        Harus 100% untuk distribusi yang valid. Silakan sesuaikan di menu Investor.
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="space-y-3">
+                                {activeInvestors.map((investor) => {
+                                    const investorAmount = (investorTotalAmount * investor.profit_share_percentage) / 100;
+                                    return (
+                                        <div key={investor.id} className="bg-white rounded-lg p-4 flex items-center justify-between">
+                                            <div className="flex-1">
+                                                <p className="font-medium text-gray-900">{investor.name}</p>
+                                                <p className="text-sm text-gray-600">
+                                                    Bagi hasil: {investor.profit_share_percentage}%
+                                                </p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-lg font-bold text-purple-900">
+                                                    {formatCurrency(investorAmount)}
+                                                </p>
+                                                <p className="text-xs text-purple-600">
+                                                    ({investor.profit_share_percentage}% dari {formatCurrency(investorTotalAmount)})
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {totalInvestorPercentage === 100 && (
+                                <div className="mt-4 bg-green-50 border border-green-200 rounded-lg p-3 flex items-start gap-2">
+                                    <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                                    <p className="text-sm text-green-800">
+                                        Total persentase bagi hasil investor sudah 100%. Distribusi siap dilakukan.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {investorPercentage > 0 && (!activeInvestors || activeInvestors.length === 0) && (
+                        <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4 flex items-start gap-3">
+                            <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                            <div>
+                                <p className="text-sm font-medium text-yellow-900">Tidak ada investor aktif</p>
+                                <p className="text-sm text-yellow-700 mt-1">
+                                    Anda mengalokasikan {investorPercentage}% untuk investor, tetapi tidak ada investor aktif.
+                                    Silakan tambahkan investor terlebih dahulu atau ubah persentase investor menjadi 0%.
+                                </p>
+                            </div>
                         </div>
                     )}
                 </div>

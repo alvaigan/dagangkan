@@ -10,6 +10,8 @@ use App\Models\ProfitSharingConfig;
 use App\Models\Transaction;
 use App\Models\CapitalBalance;
 use App\Models\ManagementFeeBalance;
+use App\Models\Investor;
+use App\Models\InvestorReturn;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
@@ -168,10 +170,16 @@ class CutoffController extends Controller
             return back()->withErrors(['error' => 'Tidak ada transaksi penjualan yang belum di-cutoff untuk periode dan produk yang dipilih.']);
         }
 
+        // Get active investors for distribution preview
+        $activeInvestors = Investor::active()->get(['id', 'name', 'profit_share_percentage']);
+        $totalInvestorPercentage = $activeInvestors->sum('profit_share_percentage');
+
         return Inertia::render('Cutoff/Preview', [
             'formData' => $validated,
             'profitSharingConfig' => $profitSharingConfig,
             'previewData' => $previewData,
+            'activeInvestors' => $activeInvestors,
+            'totalInvestorPercentage' => $totalInvestorPercentage,
             'summary' => [
                 'total_income_amount' => $totalIncomeAmount,
                 'total_fee_amount' => $totalFeeAmount,
@@ -201,21 +209,37 @@ class CutoffController extends Controller
             'product_ids.*' => ['integer', 'exists:products,id'],
             'company_cash_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'management_fee_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'investor_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
         ]);
 
         Log::info('After Validation', [
             'company_cash' => $validated['company_cash_percentage'],
             'management_fee' => $validated['management_fee_percentage'],
-            'total' => $validated['company_cash_percentage'] + $validated['management_fee_percentage'],
-            'equals_100' => ($validated['company_cash_percentage'] + $validated['management_fee_percentage']) == 100,
+            'investor' => $validated['investor_percentage'],
+            'total' => $validated['company_cash_percentage'] + $validated['management_fee_percentage'] + $validated['investor_percentage'],
+            'equals_100' => ($validated['company_cash_percentage'] + $validated['management_fee_percentage'] + $validated['investor_percentage']) == 100,
         ]);
 
         // Validate split percentages total 100
-        if (($validated['company_cash_percentage'] + $validated['management_fee_percentage']) != 100) {
+        $totalDistribution = $validated['company_cash_percentage'] + $validated['management_fee_percentage'] + $validated['investor_percentage'];
+        if ($totalDistribution != 100) {
             Log::warning('Split validation failed', [
-                'total' => $validated['company_cash_percentage'] + $validated['management_fee_percentage'],
+                'total' => $totalDistribution,
             ]);
             return back()->withErrors(['error' => 'Total persentase distribusi kas perusahaan harus 100%.']);
+        }
+
+        // Validate investor distribution if investor_percentage > 0
+        if ($validated['investor_percentage'] > 0) {
+            $activeInvestors = Investor::active()->get();
+            if ($activeInvestors->isEmpty()) {
+                return back()->withErrors(['error' => 'Tidak ada investor aktif. Tambahkan investor terlebih dahulu atau set persentase investor ke 0.']);
+            }
+
+            $totalInvestorShare = $activeInvestors->sum('profit_share_percentage');
+            if ($totalInvestorShare != 100) {
+                return back()->withErrors(['error' => 'Total profit share investor harus 100%. Saat ini: ' . $totalInvestorShare . '%']);
+            }
         }
 
         Log::info('Validation passed, proceeding with cutoff');
@@ -240,6 +264,8 @@ class CutoffController extends Controller
                 'status' => 'pending',
                 'company_cash_percentage' => $validated['company_cash_percentage'],
                 'management_fee_percentage' => $validated['management_fee_percentage'],
+                'investor_distribution_percentage' => $validated['investor_percentage'],
+                'investor_total_amount' => 0, // Will be updated after calculating
             ]);
 
             Log::info('Cutoff period created', ['id' => $cutoffPeriod->id]);
@@ -327,9 +353,30 @@ class CutoffController extends Controller
                 'description' => 'Kas dari cutoff periode ' . $validated['start_date'] . ' - ' . $validated['end_date'],
             ]);
 
-            // Split company amount to cash and management fee
+            // Split company amount to cash, management fee, and investor
             $companyCashAmount = ($totalCompanyAmount * $validated['company_cash_percentage']) / 100;
             $managementFeeAmount = ($totalCompanyAmount * $validated['management_fee_percentage']) / 100;
+            $investorTotalAmount = ($totalCompanyAmount * $validated['investor_percentage']) / 100;
+
+            // Update cutoff period with investor total amount
+            $cutoffPeriod->update(['investor_total_amount' => $investorTotalAmount]);
+
+            // Distribute to investors if investor_percentage > 0
+            if ($validated['investor_percentage'] > 0) {
+                $activeInvestors = Investor::active()->get();
+
+                foreach ($activeInvestors as $investor) {
+                    $investorReturn = ($investorTotalAmount * $investor->profit_share_percentage) / 100;
+
+                    InvestorReturn::create([
+                        'cutoff_period_id' => $cutoffPeriod->id,
+                        'investor_id' => $investor->id,
+                        'return_amount' => $investorReturn,
+                        'return_percentage' => $investor->profit_share_percentage,
+                        'payment_status' => 'pending',
+                    ]);
+                }
+            }
 
             // Add to cash balance: modal yang kembali + kas perusahaan
             \App\Models\CashBalance::addToBalance(
@@ -380,7 +427,8 @@ class CutoffController extends Controller
         $cutoffPeriod->load([
             'calculations.product',
             'calculations.feeDistributions.feeRecipient',
-            'capitalBalances'
+            'capitalBalances',
+            'investorReturns.investor'
         ]);
 
         $profitSharingConfig = ProfitSharingConfig::first();

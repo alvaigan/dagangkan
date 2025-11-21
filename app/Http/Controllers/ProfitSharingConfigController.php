@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ProfitSharingConfig;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class ProfitSharingConfigController extends Controller
@@ -21,6 +22,8 @@ class ProfitSharingConfigController extends Controller
 
     public function store(Request $request)
     {
+        Log::info('ProfitSharing Store Request:', $request->all());
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -28,6 +31,7 @@ class ProfitSharingConfigController extends Controller
             'company_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'company_cash_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'management_fee_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'investor_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'is_active' => ['boolean'],
         ]);
 
@@ -36,9 +40,16 @@ class ProfitSharingConfigController extends Controller
             return back()->withErrors(['fee_percentage' => 'Total persentase fee & perusahaan harus 100%']);
         }
 
-        // Validate company split = 100%
-        if (($validated['company_cash_percentage'] + $validated['management_fee_percentage']) != 100) {
-            return back()->withErrors(['company_cash_percentage' => 'Total persentase distribusi kas perusahaan harus 100%']);
+        // Validate company split = 100% (3-way: cash + management + investor)
+        $companySplitTotal = $validated['company_cash_percentage'] + $validated['management_fee_percentage'] + $validated['investor_percentage'];
+        if ($companySplitTotal != 100) {
+            Log::warning('Company split validation failed', [
+                'company_cash_percentage' => $validated['company_cash_percentage'],
+                'management_fee_percentage' => $validated['management_fee_percentage'],
+                'investor_percentage' => $validated['investor_percentage'],
+                'total' => $companySplitTotal
+            ]);
+            return back()->withErrors(['company_cash_percentage' => 'Total persentase distribusi kas perusahaan (Kas + Fee Manajemen + Investor) harus 100%']);
         }
 
         // If setting as active, deactivate others
@@ -53,6 +64,11 @@ class ProfitSharingConfigController extends Controller
 
     public function update(Request $request, ProfitSharingConfig $profitSharingConfig)
     {
+        Log::info('ProfitSharing Update Request:', [
+            'id' => $profitSharingConfig->id,
+            'request_data' => $request->all()
+        ]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -60,6 +76,7 @@ class ProfitSharingConfigController extends Controller
             'company_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'company_cash_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'management_fee_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'investor_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'is_active' => ['boolean'],
         ]);
 
@@ -68,9 +85,16 @@ class ProfitSharingConfigController extends Controller
             return back()->withErrors(['fee_percentage' => 'Total persentase fee & perusahaan harus 100%']);
         }
 
-        // Validate company split = 100%
-        if (($validated['company_cash_percentage'] + $validated['management_fee_percentage']) != 100) {
-            return back()->withErrors(['company_cash_percentage' => 'Total persentase distribusi kas perusahaan harus 100%']);
+        // Validate company split = 100% (3-way: cash + management + investor)
+        $companySplitTotal = $validated['company_cash_percentage'] + $validated['management_fee_percentage'] + $validated['investor_percentage'];
+        if ($companySplitTotal != 100) {
+            Log::warning('Company split validation failed on update', [
+                'company_cash_percentage' => $validated['company_cash_percentage'],
+                'management_fee_percentage' => $validated['management_fee_percentage'],
+                'investor_percentage' => $validated['investor_percentage'],
+                'total' => $companySplitTotal
+            ]);
+            return back()->withErrors(['company_cash_percentage' => 'Total persentase distribusi kas perusahaan (Kas + Fee Manajemen + Investor) harus 100%']);
         }
 
         // If setting as active, deactivate others
@@ -81,6 +105,11 @@ class ProfitSharingConfigController extends Controller
         }
 
         $profitSharingConfig->update($validated);
+
+        Log::info('ProfitSharing Updated Successfully', [
+            'id' => $profitSharingConfig->id,
+            'updated_data' => $validated
+        ]);
 
         return redirect()->back()->with('success', 'Konfigurasi profit sharing berhasil diperbarui.');
     }

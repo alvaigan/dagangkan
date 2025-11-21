@@ -14,6 +14,8 @@ class CutoffPeriod extends Model
         'status',
         'company_cash_percentage',
         'management_fee_percentage',
+        'investor_distribution_percentage',
+        'investor_total_amount',
     ];
 
     protected $casts = [
@@ -21,6 +23,8 @@ class CutoffPeriod extends Model
         'end_date' => 'date',
         'company_cash_percentage' => 'decimal:2',
         'management_fee_percentage' => 'decimal:2',
+        'investor_distribution_percentage' => 'decimal:2',
+        'investor_total_amount' => 'decimal:2',
     ];
 
     /**
@@ -37,5 +41,13 @@ class CutoffPeriod extends Model
     public function capitalBalances(): HasMany
     {
         return $this->hasMany(CapitalBalance::class);
+    }
+
+    /**
+     * Investor returns
+     */
+    public function investorReturns(): HasMany
+    {
+        return $this->hasMany(InvestorReturn::class);
     }
 }
